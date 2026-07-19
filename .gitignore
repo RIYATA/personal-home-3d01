@@ -1,0 +1,29 @@
+.DS_Store
+*.swp
+*.swo
+*.tmp
+*.log
+.runtime/
+node_modules/
+dist/
+
+# 本地制作资料不进入网站部署源，文件仍保留在电脑中。
+blender/
+build-week-video/
+design/
+剧情设定/
+美术风格/
+角色设定+分镜/
+设计文档/
+
+# 当前页面未引用的角色测试模型，不上传到部署源。
+public/models/little-witch-rigged.glb
+public/models/dog-animated.glb
+public/models/intro-cozy-room-sleep.glb
+public/models/intro-cozy-room.glb
+public/models/witch-intro.glb
+public/models/witch-walking.glb
+public/models/book-closing.glb
+
+# Blender 自动备份由本机保留，不作为正式源文件。
+*.blend1

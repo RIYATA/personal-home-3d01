@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>雪线个人主页 · Snowline Home</title>
+    <style>
+      .boot-fallback {
+        display: grid;
+        place-content: center;
+        width: 100%;
+        min-height: 100%;
+        padding: 2rem;
+        color: #f5eddb;
+        text-align: center;
+        background: radial-gradient(circle at 50% 38%, #183b66 0%, #07132c 66%);
+        font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      .boot-fallback > div { max-width: 28rem; }
+      .boot-fallback span { color: #9deeff; font-size: .72rem; letter-spacing: .2em; }
+      .boot-fallback h1 { margin: .7rem 0; font-size: clamp(1.5rem, 6vw, 2.5rem); }
+      .boot-fallback p { margin: 0 0 1.25rem; color: #b9c7d8; line-height: 1.7; }
+      .boot-fallback button {
+        min-height: 44px;
+        padding: .7rem 1.2rem;
+        border: 1px solid #9deeff;
+        border-radius: 999px;
+        color: #07132c;
+        background: #dff9ff;
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section class="boot-fallback" role="status" aria-live="polite">
+        <div>
+          <span>SNOWLINE HOME</span>
+          <h1>故事书正在准备</h1>
+          <p>第一次打开需要装载三维场景与角色，请稍等片刻。</p>
+          <button type="button" onclick="window.location.reload()">重新加载</button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
