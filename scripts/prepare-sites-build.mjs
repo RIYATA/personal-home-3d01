@@ -1,5 +1,13 @@
-import { access, copyFile, mkdir, rm, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import {
+  access,
+  copyFile,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { basename, resolve } from "node:path";
 
 const root = process.cwd();
 const dist = resolve(root, "dist");
@@ -16,6 +24,21 @@ const unusedDeploymentAssets = [
 
 for (const relativePath of unusedDeploymentAssets) {
   await rm(resolve(dist, relativePath), { force: true });
+}
+
+// Sites exposes static files from dist/client through the ASSETS binding.
+// Vite writes them directly into dist, so move the client build into the
+// expected directory before creating the worker entry point.
+const clientDirectory = resolve(dist, "client");
+await rm(clientDirectory, { recursive: true, force: true });
+await mkdir(clientDirectory, { recursive: true });
+
+for (const entry of await readdir(dist, { withFileTypes: true })) {
+  if (["client", "server", ".openai"].includes(entry.name)) {
+    continue;
+  }
+
+  await rename(resolve(dist, entry.name), resolve(clientDirectory, basename(entry.name)));
 }
 
 const serverDirectory = resolve(dist, "server");
