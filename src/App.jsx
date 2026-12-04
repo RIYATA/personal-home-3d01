@@ -11,8 +11,12 @@ import {
 } from "@react-three/drei";
 import * as THREE from "three";
 import WitchTrial from "./WitchTrial";
+import GrassShaderLab from "./GrassShaderLab";
 import PortfolioArchive from "./portfolio/PortfolioArchive";
 import RoomStoryIntro from "./intro/RoomStoryIntro";
+import { EXPERIENCE_PHASES, readExperienceRequest } from "./app/experienceMachine.js";
+import { resolveAppRoute } from "./app/appRoute.js";
+import { useExperienceDirector } from "./app/useExperienceDirector.js";
 import { CHECKPOINTS, FOREST_EVENTS, MAP_TRANSITIONS, MODES } from "./game/config/journey";
 import { clearGameDiagnostics, publishGameDiagnostics } from "./game/core/diagnostics";
 import {
@@ -28,9 +32,9 @@ import { useJourneyDirector } from "./game/state/useJourneyDirector";
 import {
   CableCar,
   Climber,
+  CowCat,
   FollowingDog,
   GlbModel,
-  Sheep,
   SleepingDog,
   prepareModel,
 } from "./game/entities/WorldEntities";
@@ -57,6 +61,7 @@ import {
 import { useVoiceMagic } from "./game/systems/voiceMagic";
 import { useSongSamplePlayback } from "./game/systems/songPlayback";
 import { getForestSongCue } from "./game/systems/forestSong";
+import { VoiceMagicPanel } from "./ui/VoiceMagicPanel.jsx";
 
 const BOOK_OPENING_URL = "/models/book-opening.glb?v=20260630-1";
 
@@ -330,13 +335,13 @@ const CABLE_POINTS = [
 ];
 
 const MEADOW_CENTER = new THREE.Vector3(5.05, 2.36, -1.3);
-const SHEEP_POS = MEADOW_CENTER.clone().add(new THREE.Vector3(0.36, 0.26, 0.02));
+const COW_CAT_POS = MEADOW_CENTER.clone().add(new THREE.Vector3(0.36, 0.26, 0.02));
 const CAMP_POS = new THREE.Vector3(4.7, -1.08, 3.4);
 const SLEEP_POS = CAMP_POS.clone().add(new THREE.Vector3(-2.35, 0, 1));
 const DOG_POS = SLEEP_POS.clone().add(new THREE.Vector3(0.68, 0.18, 0.52));
 const CAMERA_WORLD = {
   meadowCenter: MEADOW_CENTER,
-  sheepPosition: SHEEP_POS,
+  grazingAnimalPosition: COW_CAT_POS,
   campPosition: CAMP_POS,
   sleepPosition: SLEEP_POS,
 };
@@ -372,9 +377,10 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function getInitialIntroSegmentIndex() {
-  const requestedSegment = new URLSearchParams(window.location.search).get("intro");
-  const index = INTRO_SEGMENTS.findIndex((segment) => segment.id === requestedSegment);
+function getInitialIntroSegmentIndex(requestedSegment = null) {
+  const segmentId = requestedSegment
+    || new URLSearchParams(window.location.search).get("intro");
+  const index = INTRO_SEGMENTS.findIndex((segment) => segment.id === segmentId);
   return index >= 0 ? index : 0;
 }
 
@@ -437,12 +443,14 @@ function StorybookApp() {
   const [initialIntroSegment] = useState(
     () => new URLSearchParams(window.location.search).get("intro"),
   );
-  const [introVisible, setIntroVisible] = useState(
-    () => !skipIntro && !initialArchiveSection,
-  );
-  const [roomIntroComplete, setRoomIntroComplete] = useState(
-    () => Boolean(initialIntroSegment),
-  );
+  const [initialExperienceRequest] = useState(() => ({
+    ...readExperienceRequest(window.location.search),
+    archiveSection: initialArchiveSection,
+    skipJourneyIntro: skipIntro,
+  }));
+  const experience = useExperienceDirector(initialExperienceRequest);
+  const introVisible = experience.phase !== EXPERIENCE_PHASES.JOURNEY;
+  const roomIntroComplete = experience.phase !== EXPERIENCE_PHASES.ROOM;
   const [viewMode, setViewMode] = useState(
     () => loadJourneyPreferences().viewMode,
   );
@@ -490,6 +498,7 @@ function StorybookApp() {
   useEffect(() => {
     publishGameDiagnostics({
       game: "snowline-home",
+      experiencePhase: experience.phase,
       mode,
       viewMode,
       checkpoint: hud.checkpoint,
@@ -515,6 +524,7 @@ function StorybookApp() {
     hud.forestLight,
     hud.forestStageId,
     hud.songStability,
+    experience.phase,
     mapTransition,
     mode,
     viewMode,
@@ -531,8 +541,8 @@ function StorybookApp() {
     useGLTF.preload(JOURNEY_MAP_URL);
   }, [introVisible]);
 
-  const finishRoomIntro = useCallback(() => setRoomIntroComplete(true), []);
-  const finishIntro = useCallback(() => setIntroVisible(false), []);
+  const finishRoomIntro = experience.completeRoomStory;
+  const finishIntro = experience.completeBookIntro;
   const openArchive = useCallback((section = "overview") => {
     setArchiveSection(section);
   }, []);
@@ -548,7 +558,7 @@ function StorybookApp() {
       {introVisible ? (
         roomIntroComplete ? (
           <LoadingScreen
-            startAtMap={!initialIntroSegment}
+            startSegmentId={experience.introStartSegment || initialIntroSegment}
             fromRoom={!initialIntroSegment}
             onFinish={finishIntro}
           />
@@ -603,6 +613,7 @@ function StorybookApp() {
               <button type="button" onClick={() => openArchive("about")}>关于我</button>
               <button type="button" onClick={() => openArchive("story")}>故事与经历</button>
               <button type="button" onClick={() => openArchive("contact")}>合作方向</button>
+              <button type="button" onClick={() => window.location.assign("?level=grass")}>奶牛猫的草地</button>
             </nav>
 
             <div className="status-panel">
@@ -661,86 +672,11 @@ function StorybookApp() {
   );
 }
 
-function VoiceMagicPanel({ mode, meter, songStatus, songCueLabel, onEnable, onFallback }) {
-  const isListening = mode === "listening";
-  const isFallback = mode === "fallback" || mode === "denied" || mode === "unsupported";
-  const level = isListening ? Math.max(meter.intensity, 0.025) : 0;
-  const status = mode === "requesting"
-    ? "正在请求麦克风权限…"
-    : isListening
-      ? meter.active
-        ? meter.stability > 0.58
-          ? "声音很稳，白昼正在扩大"
-          : "听见了，再稳定一点"
-        : "轻轻哼唱就可以"
-      : mode === "denied"
-        ? "未开启麦克风，已切换键盘"
-        : mode === "unsupported"
-          ? "当前浏览器不支持，已切换键盘"
-          : isFallback
-            ? "按住 Space 或长按 ✦ 唱出白昼"
-            : "声音只在本地转化成光，不会录制或上传";
-
-  return (
-    <aside
-      className={`voice-magic-panel is-${mode}`}
-      aria-label="声音魔法设置"
-      data-voice-mode={mode}
-      data-voice-active={meter.active}
-    >
-      <div className="voice-magic-heading">
-        <span aria-hidden="true">◌</span>
-        <div>
-          <strong>声音魔法</strong>
-          <small>{status}</small>
-        </div>
-      </div>
-
-      <p className={`voice-song-status is-${songStatus}`}>
-        {songStatus === "missing"
-          ? "当前状态歌声素材未加载"
-          : songStatus === "playing"
-            ? `小魔女正在唱歌 · ${songCueLabel}`
-            : songStatus === "blocked"
-              ? "再次按 Space 播放歌声"
-              : `当前乐段 · ${songCueLabel}`}
-      </p>
-
-      {isListening ? (
-        <div className="voice-magic-meter" aria-label={`声音强度 ${Math.round(level * 100)}%`}>
-          <i style={{ "--voice-level": level }} />
-          <b style={{ "--voice-level": level }} />
-          <i style={{ "--voice-level": level }} />
-          <i style={{ "--voice-level": level }} />
-          <i style={{ "--voice-level": level }} />
-        </div>
-      ) : null}
-
-      {mode === "idle" ? (
-        <div className="voice-magic-actions">
-          <button type="button" onClick={onEnable}>开启声音魔法</button>
-          <button type="button" onClick={onFallback}>使用键盘</button>
-        </div>
-      ) : null}
-
-      {isListening ? (
-        <button className="voice-magic-switch" type="button" onClick={onFallback}>
-          改用键盘
-        </button>
-      ) : null}
-
-      {isFallback ? (
-        <button className="voice-magic-switch" type="button" onClick={onEnable}>
-          尝试麦克风
-        </button>
-      ) : null}
-    </aside>
-  );
-}
-
 function App() {
-  const level = new URLSearchParams(window.location.search).get("level");
-  return level === "witch" ? <WitchTrial /> : <StorybookApp />;
+  const route = resolveAppRoute(window.location.search);
+  if (route === "grassLab") return <GrassShaderLab />;
+  if (route === "witchTrial") return <WitchTrial />;
+  return <StorybookApp />;
 }
 
 function ChapterMapOverlay({ transition, onEnter }) {
@@ -1148,7 +1084,7 @@ function JourneyMapModel({
   );
 }
 
-function LoadingScreen({ onFinish, startAtMap = false, fromRoom = false }) {
+function LoadingScreen({ onFinish, startSegmentId = null, fromRoom = false }) {
   const { active, loaded, total, progress } = useProgress();
   const [imageLoaded, setImageLoaded] = useState(fromRoom);
   const [maximumElapsed, setMaximumElapsed] = useState(false);
@@ -1157,9 +1093,7 @@ function LoadingScreen({ onFinish, startAtMap = false, fromRoom = false }) {
   const [awaitingEntry, setAwaitingEntry] = useState(false);
   const [forestHovered, setForestHovered] = useState(false);
   const [segmentIndex, setSegmentIndex] = useState(
-    () => (startAtMap
-      ? INTRO_SEGMENTS.findIndex((segment) => segment.id === "map")
-      : getInitialIntroSegmentIndex()),
+    () => getInitialIntroSegmentIndex(startSegmentId),
   );
   const [visualProgress, setVisualProgress] = useState(0);
   const [phase, setPhase] = useState("showing");
@@ -2075,7 +2009,7 @@ function AdventureScene({
   const dashTrailRef = useRef(null);
   const forestLightRef = useRef(null);
   const cableCarRef = useRef(null);
-  const sheepRef = useRef(null);
+  const cowCatRef = useRef(null);
   const fireRef = useRef(null);
   const lastHudUpdate = useRef(0);
   const lastHudSignature = useRef("");
@@ -2709,7 +2643,7 @@ function AdventureScene({
         magic.feedTime += delta;
       }
 
-      placeClimber(climberRef.current, SHEEP_POS.clone().add(new THREE.Vector3(-0.82, -0.1, 0.45)), ZERO, state.clock.elapsedTime, 0.25);
+      placeClimber(climberRef.current, COW_CAT_POS.clone().add(new THREE.Vector3(-0.82, -0.1, 0.45)), ZERO, state.clock.elapsedTime, 0.25);
       if (climberRef.current) {
         climberRef.current.visible = true;
         const leftArm = climberRef.current.userData.leftArm;
@@ -2726,12 +2660,12 @@ function AdventureScene({
           }
         }
       }
-      if (sheepRef.current) {
-        sheepRef.current.rotation.y = -0.55;
-        const sheepHead = sheepRef.current.userData.head;
-        const grassBunch = sheepRef.current.userData.grass;
-        if (sheepHead) {
-          sheepHead.rotation.x = fedRef.current ? Math.sin(state.clock.elapsedTime * 5.5) * 0.2 + 0.48 : 0.12;
+      if (cowCatRef.current) {
+        cowCatRef.current.rotation.y = -0.55;
+        const cowCatHead = cowCatRef.current.userData.head;
+        const grassBunch = cowCatRef.current.userData.grass;
+        if (cowCatHead) {
+          cowCatHead.rotation.x = fedRef.current ? Math.sin(state.clock.elapsedTime * 5.5) * 0.2 + 0.48 : 0.12;
         }
         if (grassBunch) {
           grassBunch.visible = fedRef.current;
@@ -2917,9 +2851,9 @@ function AdventureScene({
         magicRef={meadowMagicRef}
         phase={meadowPhase}
       />
-      <Sheep
-        ref={sheepRef}
-        position={SHEEP_POS}
+      <CowCat
+        ref={cowCatRef}
+        position={COW_CAT_POS}
         feeding={fed}
         visible={mode === "feeding"}
       />

@@ -126,7 +126,7 @@ export default function PortfolioArchive({ initialSection = "overview", onClose 
 
       <div className="archive-scroll" ref={scrollRef} onScroll={handleScroll}>
         <div className="archive-topbar">
-          <p><span>{ARCHIVE_NAV.find((item) => item.id === activeSection)?.index}</span> / 07</p>
+          <p><span>{ARCHIVE_NAV.find((item) => item.id === activeSection)?.index}</span> / 08</p>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="关闭创作档案并返回三维旅程">
             返回旅程 <b aria-hidden="true">×</b>
           </button>
@@ -147,7 +147,7 @@ export default function PortfolioArchive({ initialSection = "overview", onClose 
               </blockquote>
               <dl>
                 <div><dt>形式</dt><dd>Three.js 互动个人主页</dd></div>
-                <div><dt>角色</dt><dd>小魔女与小狗</dd></div>
+                <div><dt>角色</dt><dd>小魔女 · 小狗 · 吃草的奶牛猫</dd></div>
                 <div><dt>章节</dt><dd>森林 · 雪山 · 缆车 · 牧场 · 营地</dd></div>
                 <div><dt>目标</dt><dd>三分钟理解我与我的作品</dd></div>
               </dl>
@@ -262,8 +262,36 @@ export default function PortfolioArchive({ initialSection = "overview", onClose 
           </ArchiveSection>
 
           <ArchiveSection
-            id="craft"
+            id="meadow"
             index="05"
+            eyebrow="Chapter four / meadow"
+            title="先把草铺成系统，再让奶牛猫低头吃下它。"
+            intro={<>这套草地是奶牛猫的牧场：访客先让技能植物长出来，再把青草交给黑白奶牛猫。草地、角色动作与吃草反馈共同把“学习的工具被真正使用”变成看得见的主页设定。</>}
+          >
+            <ArchiveFigure
+              image={ARCHIVE_IMAGES.grassField}
+              label="INSTANCED GRASS FIELD · 已验证"
+              caption="10,000 个 grass_lod0 实例被拆成 4 × 4 个可视区块；草地约 40 万三角面，风摆与颜色仍由同一份 ShaderMaterial 控制。"
+              wide
+              onExpand={setExpandedImage}
+            />
+            <ol className="archive-beats archive-grass-steps">
+              <li><span>01 · MASK</span><strong>Alpha 剪影</strong><p>读取 grass.png 的 Alpha 通道并 discard，让低模平面只留下草叶轮廓。</p></li>
+              <li><span>02 · INSTANCE</span><strong>批量实例</strong><p>共享同一份几何与材质，不为每簇草单独创建 Mesh。</p></li>
+              <li><span>03 · CHUNK</span><strong>区块剔除</strong><p>30 × 30 米草地切成 16 块，镜头外的区块可以跳过绘制。</p></li>
+              <li><span>04 · WIND</span><strong>位置风相</strong><p>草根保持稳定，叶尖按高度摆动；世界坐标让每片区域的风相不同。</p></li>
+            </ol>
+            <div className="archive-pipeline" aria-label="奶牛猫吃草系统流程">
+              <span>奶牛猫靠近草地</span><b>→</b><span>低头咬住草束</span><b>→</b><span>循环咀嚼</span><b>→</b><span>牧场完成</span><b>→</b><span>前往篝火</span>
+            </div>
+            <a className="archive-grass-link" href="?level=grass">
+              打开草地 Shader 实验场 <span aria-hidden="true">→</span>
+            </a>
+          </ArchiveSection>
+
+          <ArchiveSection
+            id="craft"
+            index="06"
             eyebrow="Character pipeline"
             title="动作不是装饰，它决定故事是否说得通。"
           >
@@ -288,7 +316,7 @@ export default function PortfolioArchive({ initialSection = "overview", onClose 
 
           <ArchiveSection
             id="about"
-            index="06"
+            index="07"
             eyebrow="About / trajectory"
             title="我的路线不是直线，但每次转向都留下了工具。"
           >
@@ -305,7 +333,7 @@ export default function PortfolioArchive({ initialSection = "overview", onClose 
 
           <ArchiveSection
             id="contact"
-            index="07"
+            index="08"
             eyebrow="What I want to build"
             title="寻找能把复杂问题讲清楚、做出来并落到现场的合作。"
           >

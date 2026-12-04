@@ -96,29 +96,95 @@ export const CableCar = React.forwardRef(function CableCar(_, ref) {
   );
 });
 
-export const Sheep = React.forwardRef(function Sheep({
+export const CowCat = React.forwardRef(function CowCat({
   position,
   feeding,
   visible = true,
 }, ref) {
-  const { scene } = useGLTF("/models/sheep.glb");
-  const model = useMemo(() => scene.clone(true), [scene]);
+  const headRef = useRef(null);
+  const grassRef = useRef(null);
 
   useEffect(() => {
     if (!ref.current) return;
-    prepareModel(model);
-    ref.current.userData.head = model.getObjectByName("ANIM_Head");
-    ref.current.userData.grass = model.getObjectByName("ANIM_GrassBunch");
-  }, [model, ref]);
+    ref.current.userData.head = headRef.current;
+    ref.current.userData.grass = grassRef.current;
+  }, [ref]);
 
   useEffect(() => {
-    const grass = model.getObjectByName("ANIM_GrassBunch");
-    if (grass) grass.visible = feeding;
-  }, [feeding, model]);
+    if (grassRef.current) grassRef.current.visible = feeding;
+  }, [feeding]);
 
   return (
-    <group ref={ref} position={position} scale={0.58} visible={visible}>
-      <primitive object={model} />
+    <group ref={ref} position={position} scale={0.78} visible={visible}>
+      <mesh castShadow position={[0, 0.38, -0.02]} scale={[0.72, 0.66, 1.04]}>
+        <sphereGeometry args={[0.48, 10, 7]} />
+        <meshStandardMaterial color="#f4f0e7" roughness={0.94} flatShading />
+      </mesh>
+      <mesh castShadow position={[-0.22, 0.48, -0.13]} scale={[0.46, 0.5, 0.68]} rotation={[0.14, 0.35, -0.1]}>
+        <sphereGeometry args={[0.46, 9, 7]} />
+        <meshStandardMaterial color="#17191b" roughness={0.9} flatShading />
+      </mesh>
+      <mesh castShadow position={[0.24, 0.3, 0.02]} scale={[0.4, 0.42, 0.62]}>
+        <sphereGeometry args={[0.42, 8, 6]} />
+        <meshStandardMaterial color="#17191b" roughness={0.9} flatShading />
+      </mesh>
+
+      {[-0.26, 0.26].map((x, index) => (
+        <group key={`cow-cat-leg-${x}`}>
+          <mesh castShadow position={[x, 0.12, index ? 0.28 : -0.24]} scale={[0.7, 1, 0.72]}>
+            <capsuleGeometry args={[0.09, 0.25, 4, 7]} />
+            <meshStandardMaterial color="#1b1d1f" roughness={0.93} flatShading />
+          </mesh>
+          <mesh castShadow position={[x, -0.04, index ? 0.34 : -0.18]} scale={[1.1, 0.55, 1.35]}>
+            <sphereGeometry args={[0.105, 7, 5]} />
+            <meshStandardMaterial color="#fffaf0" roughness={0.96} flatShading />
+          </mesh>
+        </group>
+      ))}
+
+      <group ref={headRef} position={[0, 0.54, 0.56]} rotation={[0.12, 0, 0]}>
+        <mesh castShadow scale={[0.78, 0.7, 0.72]}>
+          <sphereGeometry args={[0.39, 9, 7]} />
+          <meshStandardMaterial color="#181a1c" roughness={0.9} flatShading />
+        </mesh>
+        <mesh castShadow position={[0.11, -0.04, 0.24]} scale={[0.5, 0.62, 0.38]} rotation={[0, 0, -0.16]}>
+          <sphereGeometry args={[0.32, 8, 6]} />
+          <meshStandardMaterial color="#fffaf0" roughness={0.95} flatShading />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <group key={`cow-cat-face-${side}`}>
+            <mesh
+              castShadow
+              position={[side * 0.2, 0.27, -0.02]}
+              rotation={[0.08, 0, side * -0.16]}
+            >
+              <coneGeometry args={[0.13, 0.3, 4]} />
+              <meshStandardMaterial color="#17191b" roughness={0.92} flatShading />
+            </mesh>
+            <mesh position={[side * 0.12, 0.06, 0.31]} scale={[1, 1.35, 0.5]}>
+              <sphereGeometry args={[0.034, 7, 5]} />
+              <meshStandardMaterial color="#bedf75" emissive="#5e742c" emissiveIntensity={0.18} roughness={0.42} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, -0.06, 0.37]} rotation={[Math.PI / 2, 0, Math.PI / 4]}>
+          <octahedronGeometry args={[0.045, 0]} />
+          <meshStandardMaterial color="#d98f91" roughness={0.7} />
+        </mesh>
+        <group ref={grassRef} position={[0, -0.15, 0.45]} visible={feeding}>
+          {[-0.1, -0.05, 0, 0.05, 0.1].map((x, index) => (
+            <mesh key={`cow-cat-grass-${x}`} position={[x, -0.08, 0]} rotation={[0, 0, (index - 2) * 0.14]}>
+              <planeGeometry args={[0.055, 0.34]} />
+              <meshStandardMaterial color={index % 2 ? "#7db94c" : "#a5d966"} side={THREE.DoubleSide} roughness={0.92} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+
+      <mesh castShadow position={[0.34, 0.55, -0.42]} rotation={[1.35, -0.12, 0.45]}>
+        <torusGeometry args={[0.31, 0.065, 6, 14, Math.PI * 1.55]} />
+        <meshStandardMaterial color="#17191b" roughness={0.92} flatShading />
+      </mesh>
     </group>
   );
 });

@@ -1,0 +1,79 @@
+.room-editor-toggle { position: absolute; z-index: 24; right: 24px; top: 18px; display: flex; gap: 9px; align-items: center; padding: 11px 17px; border: 1px solid #d8c49b80; border-radius: 24px; background: #302a25da; color: #f5e7c6; cursor: pointer; font: 500 13px/1.3 system-ui, sans-serif; backdrop-filter: blur(12px); }
+.room-editor-toggle span { font-size: 19px; }
+.room-editor-toggle:disabled { opacity: .5; cursor: wait; }
+.room-story-intro.is-editing { touch-action: auto; }
+.room-editor { position: absolute; z-index: 30; top: 20px; right: 20px; width: 310px; max-height: calc(100dvh - 40px); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; padding: 0; border: 1px solid #d4c29b80; border-radius: 20px; background: #f7f1e7f2; box-shadow: 0 18px 70px #140f0d38; color: #4e4034; font: 13px/1.6 system-ui, sans-serif; backdrop-filter: blur(18px); cursor: default; touch-action: pan-y; }
+.room-editor *, .room-editor *::before, .room-editor *::after { box-sizing: border-box; }
+.room-editor header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 22px 12px; border-bottom: 1px solid #ded3c380; }
+.room-editor__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 14px 20px 22px; overscroll-behavior-y: contain; touch-action: pan-y; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #b69e77 #ece3d3; scroll-padding-block: 14px; }
+.room-editor__scroll:focus-visible { outline: 2px solid #b69e77; outline-offset: -2px; }
+.room-editor__scroll::-webkit-scrollbar { width: 8px; }
+.room-editor__scroll::-webkit-scrollbar-track { background: #ece3d3; border-radius: 8px; }
+.room-editor__scroll::-webkit-scrollbar-thumb { background: #b69e77; border: 2px solid #ece3d3; border-radius: 8px; }
+.room-editor__scroll::-webkit-scrollbar-thumb:hover { background: #92703c; }
+.room-editor small { font: 9px/1.5 Georgia, serif; letter-spacing: 1.1px; color: #8c7959; }
+.room-editor h2 { font-size: 19px; margin: 4px 0; font-weight: 550; }
+.room-editor h3 { margin: 0; font-size: 16px; }
+.room-editor__controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.room-editor__scenes { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; margin-bottom: 16px; background: #eee5d5; border: 1px solid #d9cbb2; border-radius: 10px; }
+.room-editor__scenes small { font: 10px/1.5 system-ui, sans-serif; letter-spacing: 0; }
+.room-editor__scenes h3 { font-size: 13px; }
+.room-editor__scenes p { margin: 3px 0 0; font-size: 10px; color: #8a7964; }
+.room-editor__scenes button { font-size: 11px; white-space: nowrap; padding: 7px 8px; }
+.room-editor__badge { padding: 3px 8px; border-radius: 20px; background: #dfe8d7; color: #5f7353; font-size: 10px; white-space: nowrap; }
+.room-editor__intro { color: #8b7b6e; font-size: 11px; margin: 12px 0 16px; }
+.room-editor button, .room-editor select { font: inherit; }
+.room-editor button { border: 1px solid #d3c5af; background: #fffaf3; color: #695744; border-radius: 8px; padding: 7px 10px; cursor: pointer; transition: background .15s; }
+.room-editor button:hover { background: #eee3ce; }
+.room-editor button:disabled { opacity: .38; cursor: default; }
+.room-editor button:focus-visible, .room-editor select:focus-visible, .room-editor-toggle:focus-visible { outline: 2px solid #92703c; outline-offset: 3px; }
+.room-editor__history { display: flex; gap: 6px; margin-bottom: 18px; }
+.room-editor__history button { flex: 1; padding: 6px 3px; font-size: 12px; }
+.room-editor__history button[aria-pressed="true"] { background: #e5dec9; }
+.room-editor__select { display: grid; gap: 6px; font-size: 11px; color: #86735c; }
+.room-editor select { width: 100%; padding: 10px; background: #fffaf4; border: 1px solid #d6c9b6; border-radius: 8px; color: #4e4034; font-size: 13px; }
+.room-editor__item { margin: 18px 0 0; border-top: 1px solid #d9cbb7; padding-top: 16px; }
+.room-editor__item p { color: #8a7964; font-size: 11px; margin: 5px 0 12px; }
+.room-editor__arrows { display: flex; gap: 7px; }
+.room-editor__arrows button { flex: 1; font-size: 18px; }
+.room-editor__rotations { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 10px 0; }
+.room-editor__rotations button { font-size: 11px; padding: 7px; }
+.room-editor__rotations output { font-size: 12px; color: #8a6b36; }
+.room-editor .room-editor__reset { width: 100%; background: transparent; border-style: dashed; font-size: 11px; }
+.room-editor .room-editor__stash { width: 100%; margin-top: 8px; border-color: #dec7b6; color: #975d42; background: #f3e4d8; font-size: 12px; }
+.room-editor .room-editor__stash:hover { background: #ebd5c7; }
+.room-editor__backpack { padding: 14px 0 18px; border-top: 1px solid #ded3c3; }
+.room-editor__bag-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.room-editor__bag-heading h3 { font-size: 14px; }
+.room-editor__bag-heading h3 span { display: inline-grid; place-items: center; background: #e8deca; min-width: 21px; padding: 0 5px; border-radius: 20px; font-size: 11px; color: #8a7454; }
+.room-editor__bag-heading > small { font: 10px/1.5 system-ui, sans-serif; letter-spacing: 0; }
+.room-editor__bag-tools { display: flex; gap: 6px; margin: 12px 0; }
+.room-editor__bag-tools button { font-size: 11px; padding: 7px 8px; }
+.room-editor__bag-tools button:first-child { flex: 1; }
+.room-editor__file { display: none; }
+.room-editor__bag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 3px; margin: -3px; }
+.room-editor .room-editor__bag-card { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 3px; min-height: 102px; border-color: #dbccb2; background: #faf5eb; }
+.room-editor__bag-card svg { width: 37px; height: 37px; color: #937750; flex-shrink: 0; }
+.room-editor__bag-card strong { font-size: 11px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-editor__bag-card small { font: 9px/1.3 system-ui, sans-serif; letter-spacing: 0; color: #9f8b70; overflow-wrap: anywhere; }
+.room-editor__bag-slot { display: grid; place-items: center; height: 63px; background: #e6dcc915; border: 1px dashed #d5c6ad; border-radius: 9px; color: #d0bda0; font-size: 18px; }
+.room-editor__bag-empty { text-align: center; color: #a18c70; font-size: 11px; margin: 12px 0 0; }
+.room-editor__empty { text-align: center; padding: 24px 0 14px; color: #aa9673; }
+.room-editor__empty p { font-size: 12px; }
+.room-editor__status { min-height: 32px; color: #8a6e44; font-size: 11px; line-height: 1.7; }
+.room-editor__notes { font-size: 11px; color: #92816e; border-top: 1px solid #ded3c3; padding-top: 10px; }
+.room-editor__notes summary { cursor: pointer; }
+.room-editor footer { display: flex; flex: 0 0 auto; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid #ded3c3; background: #f7f1e7; }
+.room-editor footer button { flex: 1; font-size: 12px; }
+.room-editor button.is-primary { background: #65543f; color: #fff5e0; border-color: #65543f; }
+@media (max-width: 600px) {
+  .room-editor-toggle { right: 15px; top: 64px; padding: 8px 13px; }
+  .room-editor { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 60dvh; border-radius: 16px; }
+  .room-editor header { padding: 12px 18px 9px; }
+  .room-editor__scroll { padding: 0 10px 18px 18px; }
+  .room-editor__intro { margin: 6px 0 10px; }
+  .room-editor__history { margin-bottom: 10px; }
+  .room-editor__item { margin-top: 10px; padding-top: 10px; }
+  .room-editor__empty { padding: 8px 0; }
+  .room-editor footer { padding: 10px 18px max(12px, env(safe-area-inset-bottom)); }
+}

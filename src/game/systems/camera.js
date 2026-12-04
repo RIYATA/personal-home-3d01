@@ -82,8 +82,8 @@ export function getPersonalCameraRig(
   }
 
   if (mode === "feeding") {
-    const position = world.sheepPosition.clone().add(new THREE.Vector3(-0.82, 0.66, 0.45));
-    const target = world.sheepPosition.clone().add(new THREE.Vector3(0, fed ? 0.08 : 0.24, 0));
+    const position = world.grazingAnimalPosition.clone().add(new THREE.Vector3(-0.82, 0.66, 0.45));
+    const target = world.grazingAnimalPosition.clone().add(new THREE.Vector3(0, fed ? 0.08 : 0.24, 0));
     return { position, forward: target.sub(position) };
   }
 

@@ -1,0 +1,29 @@
+.room-seasons { position:absolute; top:96px; left:24px; z-index:25; width:238px; padding:14px; color:#eee1c9; background:rgba(40,36,29,.86); border:1px solid #a9946e88; border-radius:18px; backdrop-filter:blur(12px); }
+.room-seasons__heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; font-size:13px; }
+.room-seasons__heading small { color:#cbbb9e; font-size:11px; }
+.room-seasons__choices { display:flex; gap:5px; }
+.room-seasons__choices button { flex:1; min-width:38px; min-height:44px; border:1px solid transparent; border-radius:10px; background:#ffffff08; color:#ebdec6; cursor:pointer; font:inherit; }
+.room-seasons__choices button[aria-pressed="true"] { background:#e9d7b5; color:#352c20; border-color:var(--season-color,#b8cbe6); }
+.room-seasons__choices button:hover { border-color:#d1b77e; }
+.room-seasons__choices button:focus-visible { outline:2px solid #fff0c7; outline-offset:2px; }
+.room-calendar { width:258px; }
+.room-calendar__date-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0 7px; border-top:1px solid #a9946e44; }
+.room-calendar__date-row b { display:block; color:#f2e5cf; font-size:17px; font-weight:500; letter-spacing:.04em; }
+.room-calendar__date-row small { display:block; margin-top:3px; color:#cbbb9e; font-size:10px; }
+.room-calendar__today { min-width:48px; min-height:32px; border:1px solid #bca77588; border-radius:9px; color:#ead9bc; background:#ffffff08; cursor:pointer; font:inherit; }
+.room-calendar__today[aria-pressed="true"] { color:#433a2b; background:#e9d7b5; }
+.room-calendar__track { width:100%; margin:3px 0 0; accent-color:#e5c48b; cursor:ew-resize; }
+.room-calendar__ticks { display:grid; grid-template-columns:repeat(4,1fr); margin:2px 5px 9px; color:#bba989; font-size:10px; text-align:center; }
+.room-calendar__ticks i { font-style:normal; border-left:1px solid #aa966a55; }
+.room-calendar__ticks i:first-child { border-left:0; }
+.room-calendar__seasons { gap:5px; }
+.room-calendar__hint { margin:9px 2px 0; color:#bcae94; font-size:11px; line-height:1.55; }
+.room-seasons { max-height:calc(100dvh - 200px); overflow-y:auto; overscroll-behavior:contain; }
+.room-wind { margin-top:12px; padding-top:10px; border-top:1px solid #a9946e55; font-size:12px; }
+.room-wind summary { cursor:pointer; min-height:28px; }
+.room-wind p,.room-wind small { color:#cbbb9e; line-height:1.6; }
+.room-wind label { display:block; margin:12px 0; }
+.room-wind output { float:right; font-variant-numeric:tabular-nums; }
+.room-wind input { display:block; width:100%; margin:8px 0; accent-color:#dfc595; }
+.room-wind button { margin-top:10px; padding:8px; color:inherit; border:1px solid #a9946e88; background:#ffffff08; border-radius:8px; cursor:pointer; }
+@media(max-width:600px) { .room-seasons,.room-calendar { left:12px; top:86px; width:210px; padding:10px; } .room-seasons__choices button { min-width:32px; } .room-calendar__date-row b { font-size:15px; } }

@@ -2,7 +2,7 @@
 
 一个使用 React、Three.js、React Three Fiber 与 Blender 制作的三渲二互动个人主页。
 
-当前主线是：小魔女与小狗睡在窗边地毯上，访客用滚轮或下拖让风吹开魔法书；两者坠入书中并短暂失散，小魔女在黑夜森林里用声音撑起白昼光圈，沿爪印找到小狗，再继续前往雪山、缆车、牧场与营地。
+当前主线是：小魔女与小狗睡在窗边地毯上，访客用滚轮或下拖让风吹开魔法书；两者坠入书中并短暂失散，小魔女在黑夜森林里用声音撑起白昼光圈，沿爪印找到小狗，再继续前往雪山、缆车、牧场与营地。牧场里住着一只黑白奶牛猫，它会低头吃掉访客让技能长成的青草。
 
 ## 快速开始
 
@@ -16,7 +16,21 @@ npm run dev
 ```bash
 npm run build
 npm run test:game
+npm run test:grass
 ```
+
+## 草地实验参考与许可
+
+草地 Shader 实验页的物体响应思路参考了
+[Dylearn 3D Pixel Art Grass Demo](https://github.com/DylearnDev/Dylearn-3D-Pixel-Art-Grass-Demo)：
+根据物体位置和作用半径，在顶点 Shader 中让邻近草叶产生方向性弯曲。
+参考代码由 Dylearn 以 MIT License 发布；本项目未复制其 CC BY 4.0 美术资源。
+
+草地实验页使用的白黄雏菊网格来自
+[Zsky 的 Environment Pack V.1](https://zsky2000.itch.io/environoment-pack-v1)，
+经 [Spatial Gardener 展示项目](https://github.com/dreadpon/godot_spatial_gardener_demo)
+整理为网页可读取的 GLB。原素材采用 CC BY 4.0，作者为 Zsky（@Zsky_01）；
+本项目对其进行了格式转换、材质调整、实例化和风摆适配。
 
 ## 从哪里开始看
 
@@ -78,4 +92,3 @@ dist/                 发布构建产物
 - 路线和关卡设计图放入 `design/`。
 - 不手工修改 `dist/`、`node_modules/`、`.blend1` 或系统临时文件。
 - 修改玩法前先更新对应设计文档，避免主页版再次扩张成完整游戏。
-

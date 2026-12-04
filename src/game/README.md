@@ -3,8 +3,27 @@
 The project is being split into small runtime boundaries without changing the
 existing player-facing flow.
 
+## Product boundary
+
+This repository currently ships the interactive portfolio, not the future full
+game. The runtime therefore has three top-level experiences:
+
+```text
+room -> bookIntro -> journey
+```
+
+- `room`: free orbit inspection and room-object interactions.
+- `bookIntro`: the controlled handoff from the room into the story map.
+- `journey`: map, lightweight chapters, and portfolio content triggers.
+
+`src/app/experienceMachine.js` owns only this top-level handoff. Chapter state,
+room state, lighting state, and frame-rate animation values remain inside their
+own modules.
+
 ## Current boundaries
 
+- `app/experienceMachine.js`: room, intro, and journey ownership.
+- `app/appRoute.js`: isolates visual experiments from the portfolio runtime.
 - `config/journey.js`: authored chapter, checkpoint, and HUD copy.
 - `state/forestMachine.js`: pure forest progression rules.
 - `state/useJourneyDirector.js`: top-level chapter and map-transition reducer.
@@ -19,6 +38,21 @@ existing player-facing flow.
 ```text
 input -> gameplay state -> animation / world feedback -> camera -> HUD -> render
 ```
+
+Per-frame camera, microphone, wind, particle, and animation values belong in
+refs or `useFrame`. React state is reserved for meaningful state transitions.
+
+## Debug entry points
+
+```text
+?debug=room
+?debug=intro
+?debug=map
+?debug=forest
+```
+
+Legacy experiment routes remain available through `?level=grass` and
+`?level=witch`.
 
 ## Next extraction phase
 

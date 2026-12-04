@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
@@ -15,9 +16,34 @@ import {
   useProgress,
 } from "@react-three/drei";
 import * as THREE from "three";
+import DeskTerrarium from "./DeskTerrarium";
+import RoomEasel from "./RoomEasel";
+import RoomEditorScene from "./editor/RoomEditorScene";
+import RoomEditorPanel from "./editor/RoomEditorPanel";
+import { createRoomEditorStore } from "./editor/store.js";
+import { createGlbLibrary } from "./editor/glbAssets.js";
+import { RENOVATED_ROOM_ID } from './scenes/renovatedRoom.js';
+import RenovatedShell from './scenes/RenovatedShell.jsx';
+import PanoramaWindow from './scenes/PanoramaWindow.jsx';
+import RoomWalkControls from './walk/RoomWalkControls.jsx';
+import RoomNavigation from './walk/RoomNavigation.jsx';
+import { createContentLibrary, contentStorage } from './content/library.js';
+import ContentPanel from './content/ContentPanel.jsx';
+import ContentScene from './content/ContentScene.jsx';
+import MagicOpening, { MagicBookInRoom, MagicAssetBoundary } from './magicOpening/MagicOpening.jsx';
+import SeasonWindow from './seasons/SeasonWindow.jsx';
+import TreeSettingsBridge from './seasons/TreeSettingsBridge.jsx';
+import SeasonPicker from './seasons/SeasonPicker.jsx';
+import { createRoomWind, curtainWind } from './wind/roomWind.js';
+import { RoomWindClock, useWindControls } from './wind/RoomWind.jsx';
+import { CURTAIN_NAMES, installCurtainShader } from './wind/curtainShader.js';
+import { SEASON_KEY, seasonForDate, seasonLighting } from './seasons/config.js';
+import { todayIso } from './seasons/calendar.js';
 import "./roomStoryIntro.css";
 
 const ROOM_INTRO_URL = "/models/intro-room-storybook-full.glb?v=20260719-1";
+const DESK_TERRARIUM_POSITION = [3.95, 2.15, -1.65];
+const DESK_TERRARIUM_CENTER = new THREE.Vector3(3.95, 2.62, -1.65);
 const FPS = 24;
 const DRAG_END_FRAME = 179;
 const FINAL_FRAME = 328;
@@ -246,6 +272,7 @@ function RoomLightHelpers({
   keyLightRef,
   lampLightRef,
   roomLightRef,
+  lampVisible,
 }) {
   useHelper(
     keyLightRef,
@@ -259,25 +286,42 @@ function RoomLightHelpers({
     1.25,
     "#65b7ff",
   );
-  useHelper(lampLightRef, THREE.PointLightHelper, 0.34, "#ffc067");
+  useHelper(lampVisible ? lampLightRef : false, THREE.PointLightHelper, 0.34, "#ffc067");
   useHelper(roomLightRef, THREE.SpotLightHelper, "#ffe2a8");
 
   return null;
 }
 
 function RoomIntroScene({
+  season, reducedMotion, wind,
+  magicPhase, onMagicReady, onMagicPhase, onMagicError,
+  editor,
+  contentLibrary,
+  contentOpen,
+  renovated,
+  walking,
+  walkCommand,
+  walkInput,
+  editing,
+  lampStored,
+  terrariumStored,
   dragProgress,
   lampOn,
   lighting,
   lookOffset,
   onLampHover,
   onLampToggle,
+  onTerrariumFeed,
+  onTerrariumHover,
+  focusTarget,
+  onFocusChange,
   onRoomLightToggle,
   onRoomSwitchHover,
   roomLightOn,
   sequenceProgress,
   sequenceStarted,
   showLightHelpers,
+  terrariumFeedSignal,
   viewerMode,
   onReady,
 }) {
@@ -285,6 +329,7 @@ function RoomIntroScene({
   const { scene, animations, cameras } = useGLTF(ROOM_INTRO_URL);
   const mixerRef = useRef(null);
   const actionsRef = useRef(new Map());
+  const curtainsRef = useRef(new Map());
   const ambientElapsedRef = useRef(0);
   const cameraRef = useRef(null);
   const controlsRef = useRef(null);
@@ -297,6 +342,9 @@ function RoomIntroScene({
   const moonParallaxLevel = useRef({ x: 0, y: 0 });
   const moonParallaxObjects = useRef(null);
   const viewerOrbitHome = useRef(null);
+  const viewerCameraHome = useRef(null);
+  const focusPose = useRef(null);
+  const [focusTransitioning, setFocusTransitioning] = useState(false);
   const lampShadeMaterial = useRef(null);
   const ceilingBulbMaterial = useRef(null);
   const sourceCamera = useMemo(
@@ -332,16 +380,21 @@ function RoomIntroScene({
   );
 
   useEffect(() => {
-    if (!viewerMode || !cameraRef.current || !sourceCamera) return;
+    if (!viewerMode || walking || !cameraRef.current || !sourceCamera) return;
     scene.updateMatrixWorld(true);
     sourceCamera.getWorldPosition(cameraPosition);
     sourceCamera.getWorldQuaternion(cameraQuaternion);
     cameraRef.current.position.copy(cameraPosition);
     cameraRef.current.quaternion.copy(cameraQuaternion);
+    if (renovated) cameraRef.current.position.set(8.6, 8.2, 12.8);
     cameraRef.current.updateProjectionMatrix();
     controlsRef.current?.target.set(0, 1.65, -0.35);
     controlsRef.current?.update();
     if (controlsRef.current) {
+      viewerCameraHome.current = {
+        position: cameraRef.current.position.clone(),
+        target: controlsRef.current.target.clone(),
+      };
       orbitOffset
         .copy(cameraRef.current.position)
         .sub(controlsRef.current.target);
@@ -360,13 +413,89 @@ function RoomIntroScene({
     scene,
     sourceCamera,
     viewerMode,
+    renovated,
+    walking,
   ]);
+
+  useEffect(() => {
+    if (walking) { focusPose.current = null; setFocusTransitioning(false); return; }
+    if (!viewerMode || !cameraRef.current || !controlsRef.current) return;
+
+    if (editing) {
+      focusPose.current = null;
+      setFocusTransitioning(false);
+      return;
+    }
+
+    if (!focusTarget) {
+      const home = viewerCameraHome.current;
+      focusPose.current = home
+        ? { position: home.position.clone(), target: home.target.clone() }
+        : null;
+      setFocusTransitioning(Boolean(home));
+      return;
+    }
+
+    let center;
+    let distance;
+    let direction;
+
+    if (focusTarget === "terrarium") {
+      const terrarium = scene.getObjectByName("DeskTerrarium_Asset");
+      center = terrarium
+        ? new THREE.Box3().setFromObject(terrarium).getCenter(new THREE.Vector3())
+        : DESK_TERRARIUM_CENTER.clone();
+      distance = size.width / Math.max(size.height, 1) < 0.72 ? 4.15 : 3.35;
+      direction = new THREE.Vector3(-0.32, 0.24, 1).normalize();
+    } else {
+      scene.updateMatrixWorld(true);
+      const objects = [];
+      scene.traverse((object) => {
+        const isLamp = focusTarget === "lamp" && object.name.startsWith("Lamp_");
+        const isBook = focusTarget === "book" && object.name.startsWith("魔法书_");
+        if (object.isMesh && (isLamp || isBook)) objects.push(object);
+      });
+      if (!objects.length) return;
+
+      const bounds = new THREE.Box3();
+      for (const object of objects) bounds.expandByObject(object);
+      center = bounds.getCenter(new THREE.Vector3());
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      distance = Math.max(
+        focusTarget === "book" ? 3.8 : 4.8,
+        sphere.radius * (focusTarget === "book" ? 2.7 : 2.35),
+      );
+      direction = focusTarget === "book"
+        ? new THREE.Vector3(0, 0.9, 0.44).normalize()
+        : cameraRef.current.position.clone().sub(center).normalize();
+    }
+
+    focusPose.current = {
+      position: center.clone().addScaledVector(direction, distance),
+      target: center,
+    };
+    setFocusTransitioning(true);
+  }, [editing, focusTarget, scene, size.height, size.width, viewerMode, walking]);
 
   useEffect(() => {
     const mixer = new THREE.AnimationMixer(scene);
     mixerRef.current = mixer;
 
+    // Debug A/B and safe fallback retain the untouched Blender morph clips.
+    if (new URLSearchParams(window.location.search).get('curtains') !== 'blender') {
+      for (const name of CURTAIN_NAMES) {
+        const mesh = scene.getObjectByName(name);
+        if (!mesh?.isMesh) {
+          console.warn(`Shader curtain ${name}: expected mesh, found ${mesh?.type || 'missing'}`);
+          continue;
+        }
+        try { curtainsRef.current.set(name, installCurtainShader(mesh)); }
+        catch (error) { console.warn(`Shader curtain ${name}: using Blender fallback`, error); }
+      }
+    }
+
     for (const clip of animations) {
+      if (curtainsRef.current.has(clip.name)) continue;
       const action = mixer.clipAction(clip);
       action.reset();
       action.setLoop(THREE.LoopOnce, 1);
@@ -376,9 +505,14 @@ function RoomIntroScene({
       actionsRef.current.set(clip.name, action);
     }
 
+    const hiddenDeskPlantParts = [];
     scene.traverse((object) => {
+      if (object.name.startsWith("Plant_Desk_")) {
+        hiddenDeskPlantParts.push({ object, visible: object.visible });
+        object.visible = false;
+      }
       if (!object.isMesh) return;
-      object.frustumCulled = true;
+      object.frustumCulled = !curtainsRef.current.has(object.name);
       if (object.material) {
         const materials = Array.isArray(object.material)
           ? object.material
@@ -427,6 +561,8 @@ function RoomIntroScene({
       mixer.uncacheRoot(scene);
       mixerRef.current = null;
       actionsRef.current.clear();
+      for (const curtain of curtainsRef.current.values()) curtain.dispose();
+      curtainsRef.current.clear();
       lampShadeMaterial.current = null;
       const parallaxObjects = moonParallaxObjects.current;
       if (parallaxObjects?.moon) {
@@ -443,6 +579,9 @@ function RoomIntroScene({
         );
       }
       moonParallaxObjects.current = null;
+      for (const { object, visible } of hiddenDeskPlantParts) {
+        object.visible = visible;
+      }
     };
   }, [animations, onReady, scene]);
 
@@ -473,6 +612,12 @@ function RoomIntroScene({
     const settleIntoStory = clamp01((dragProgress - 0.86) / 0.14);
 
     for (const [clipName, action] of actionsRef.current) {
+      if (clipName === 'Curtain_Left' || clipName === 'Curtain_Right') {
+        const response = curtainWind(wind, Math.min(DRAG_DURATION, action.getClip().duration));
+        action.time = response.time;
+        action.setEffectiveWeight(response.weight);
+        continue;
+      }
       action.time = sequenceStarted
         ? storyTime
         : clipName === "网页镜头_开场拖动"
@@ -487,6 +632,7 @@ function RoomIntroScene({
     }
     mixer.update(0);
     scene.updateMatrixWorld(true);
+    for (const curtain of curtainsRef.current.values()) curtain.update(wind);
     if (!viewerMode) {
       sourceCamera.getWorldPosition(cameraPosition);
       sourceCamera.getWorldQuaternion(cameraQuaternion);
@@ -514,6 +660,26 @@ function RoomIntroScene({
           cameraUp,
           lookOffset.y * 0.14 * lookStrength,
         );
+      }
+    } else if (!contentOpen && !walking && controlsRef.current && focusPose.current && focusTransitioning) {
+      camera.position.lerp(
+        focusPose.current.position,
+        1 - Math.exp(-5.2 * Math.min(delta, 0.1)),
+      );
+      controlsRef.current.target.lerp(
+        focusPose.current.target,
+        1 - Math.exp(-5.2 * Math.min(delta, 0.1)),
+      );
+      controlsRef.current.update();
+      const cameraSettled = camera.position.distanceToSquared(
+        focusPose.current.position,
+      ) < 0.0001;
+      const targetSettled = controlsRef.current.target.distanceToSquared(
+        focusPose.current.target,
+      ) < 0.0001;
+      if (focusTransitioning && cameraSettled && targetSettled) {
+        setFocusTransitioning(false);
+        if (!focusTarget) focusPose.current = null;
       }
     }
 
@@ -612,7 +778,8 @@ function RoomIntroScene({
         sourceCamera.fov,
         52,
       );
-      camera.near = sourceCamera.near;
+      if (renovated) camera.fov = walking ? (size.width < size.height ? 72 : 62) : (size.width < size.height ? 65 : 48);
+      camera.near = walking ? 0.045 : sourceCamera.near;
       camera.far = sourceCamera.far;
       camera.updateProjectionMatrix();
     }
@@ -653,18 +820,46 @@ function RoomIntroScene({
         0.025 + roomLightLevel.current * 3.1
       );
     }
-  });
+  }, -1);
 
   const handleLampClick = useCallback((event) => {
+    if (editor.getState().active) return;
     event.stopPropagation();
     if (sequenceStarted || event.delta > 8) return;
+    if (walking) { onLampToggle(); return; }
+    if (viewerMode) {
+      onFocusChange("lamp");
+      return;
+    }
     onLampToggle();
-  }, [onLampToggle, sequenceStarted]);
+  }, [editor, onFocusChange, onLampToggle, sequenceStarted, viewerMode, walking]);
+  const handleSceneClick = useCallback((event) => {
+    if (editor.getState().active) return;
+    if (focusTarget === 'book') { event.stopPropagation(); return; }
+    if (!viewerMode || sequenceStarted || event.delta > 8) return;
+    let object = event.object;
+    while (object && object !== scene) {
+      if (object.name?.startsWith("Lamp_")) {
+        event.stopPropagation();
+        if (walking) { onLampToggle(); return; }
+        onFocusChange("lamp");
+        return;
+      }
+      if (object.name?.startsWith("魔法书_")) {
+        event.stopPropagation();
+        onFocusChange("book");
+        return;
+      }
+      object = object.parent;
+    }
+    onFocusChange(null);
+  }, [editor, focusTarget, onFocusChange, onLampToggle, scene, sequenceStarted, viewerMode, walking]);
   const handleRoomSwitchClick = useCallback((event) => {
+    if (editor.getState().active) return;
     event.stopPropagation();
     if (sequenceStarted || event.delta > 8) return;
     onRoomLightToggle();
-  }, [onRoomLightToggle, sequenceStarted]);
+  }, [editor, onRoomLightToggle, sequenceStarted]);
   const stopLampPointerPropagation = useCallback((event) => {
     event.stopPropagation();
     event.nativeEvent?.stopPropagation?.();
@@ -679,17 +874,18 @@ function RoomIntroScene({
         near={0.05}
         far={300}
       />
-      {viewerMode ? (
+      {viewerMode && !walking ? (
         <OrbitControls
           ref={controlsRef}
           makeDefault
           enableDamping
+          enabled={!contentOpen && !focusTransitioning && (!focusTarget || focusTarget === "terrarium")}
           dampingFactor={0.065}
           enablePan
           enableRotate
           enableZoom
-          minDistance={2.8}
-          maxDistance={24}
+          minDistance={focusTarget === "terrarium" ? 1.25 : 2.8}
+          maxDistance={focusTarget === "terrarium" ? 4.2 : 24}
           minPolarAngle={0.18}
           maxPolarAngle={1.62}
           screenSpacePanning
@@ -722,6 +918,7 @@ function RoomIntroScene({
       />
       <pointLight
         ref={lampLightRef}
+        name="WEB_LampLight"
         position={[-4.65, 3.25, 0.85]}
         color={lighting.lampColor}
         intensity={lighting.lamp}
@@ -730,7 +927,7 @@ function RoomIntroScene({
       />
       <spotLight
         ref={roomLightRef}
-        position={[0.45, 5.55, -0.3]}
+        position={[0.45, renovated ? 4.85 : 5.55, -0.3]}
         color={lighting.keyColor}
         intensity={lighting.ceiling * 4.2}
         distance={lighting.ceilingRange}
@@ -740,6 +937,7 @@ function RoomIntroScene({
       />
       <pointLight
         position={[0, 0.2, 1.2]}
+        name="WEB_BookLight"
         color={lighting.bookColor}
         intensity={lighting.book * (
           sequenceStarted
@@ -755,10 +953,11 @@ function RoomIntroScene({
           keyLightRef={keyLightRef}
           lampLightRef={lampLightRef}
           roomLightRef={roomLightRef}
+          lampVisible={!lampStored}
         />
       ) : null}
 
-      <group name="网页补充_房间封顶">
+      <group name="网页补充_房间封顶" visible={!renovated}>
         <mesh position={[0.08, 6.49, 0]}>
           <boxGeometry args={[12.65, 0.22, 9.15]} />
           <meshStandardMaterial
@@ -781,9 +980,11 @@ function RoomIntroScene({
         </mesh>
       </group>
 
+      {renovated ? <RenovatedShell sourceScene={scene} cutaway={!walking} /> : null}
+
       <group
         name="网页补充_顶灯"
-        position={[0.45, 6.2, -0.3]}
+        position={[0.45, renovated ? 5.15 : 6.2, -0.3]}
       >
         <mesh position={[0, 0.17, 0]}>
           <cylinderGeometry args={[0.56, 0.56, 0.13, 24]} />
@@ -813,11 +1014,33 @@ function RoomIntroScene({
         </mesh>
       </group>
 
-      <primitive object={scene} />
+      <primitive object={scene} onClick={handleSceneClick} />
+      <PanoramaWindow sourceScene={scene} editor={editor} active={renovated} />
+      {season !== 'night' && <Suspense fallback={null}>
+        <SeasonWindow sourceScene={scene} season={season} reducedMotion={reducedMotion} wind={wind} />
+      </Suspense>}
+
+      {focusTarget === 'book' && viewerMode && !editing && !sequenceStarted && (
+        <MagicAssetBoundary onError={onMagicError}><Suspense fallback={null}>
+          <MagicBookInRoom sourceScene={scene} phase={magicPhase} onReady={onMagicReady} onPhase={onMagicPhase} />
+        </Suspense></MagicAssetBoundary>
+      )}
+
+      <RoomEasel />
+
+      <DeskTerrarium
+        position={DESK_TERRARIUM_POSITION}
+        interactive={viewerMode && !sequenceStarted && !editing && !terrariumStored}
+        focused={focusTarget === "terrarium"}
+        feedSignal={terrariumFeedSignal}
+        onFocus={() => onFocusChange("terrarium")}
+        onFeed={onTerrariumFeed}
+        onHover={onTerrariumHover}
+      />
 
       <group
         name="网页补充_墙上顶灯开关"
-        position={[0.78, 2.86, -4.18]}
+        position={[renovated ? 2.4 : 0.78, 2.86, -4.18]}
       >
         <mesh>
           <boxGeometry args={[0.44, 0.66, 0.1]} />
@@ -882,6 +1105,7 @@ function RoomIntroScene({
 
       <mesh
         position={[-4.65, 2.05, 0.85]}
+        name="WEB_LampHitbox"
         onPointerDown={stopLampPointerPropagation}
         onPointerUp={stopLampPointerPropagation}
         onClick={handleLampClick}
@@ -902,6 +1126,9 @@ function RoomIntroScene({
           color="#ffffff"
         />
       </mesh>
+      {viewerMode ? <RoomEditorScene sourceScene={scene} editor={editor} /> : null}
+      {viewerMode ? <ContentScene editor={editor} library={contentLibrary} /> : null}
+      {renovated ? <RoomWalkControls editor={editor} enabled={walking && !contentOpen} command={walkCommand} input={walkInput} /> : null}
     </>
   );
 }
@@ -914,17 +1141,90 @@ function getSequenceCaption(progress) {
 }
 
 export default function RoomStoryIntro({ onFinish }) {
+  const [wind] = useState(createRoomWind);
+  const windControls = useWindControls();
   const { progress: loadingProgress } = useProgress();
+  const [contentLibrary] = useState(() => createContentLibrary(contentStorage(import.meta.env.DEV && new URLSearchParams(window.location.search).has('contentPreview') ? 'snowline-room-content-test-v1' : undefined)));
+  const contentOpen = useSyncExternalStore(contentLibrary.subscribe, () => Boolean(contentLibrary.getState().view));
+  useEffect(() => { void contentLibrary.init(); }, [contentLibrary]);
   const viewerMode = new URLSearchParams(window.location.search).get("story") !== "1";
+  const [editor] = useState(() => {
+    let storage;
+    try { storage = window.localStorage; } catch { /* Storage can be disabled. */ }
+    return createRoomEditorStore(storage, createGlbLibrary(), {
+      defaultScene: RENOVATED_ROOM_ID,
+      sceneId: new URLSearchParams(window.location.search).get('roomScene') || undefined,
+    });
+  });
+  const roomSceneId = useSyncExternalStore(editor.subscribe, () => editor.getState().sceneId);
+  const roomEditorReady = useSyncExternalStore(editor.subscribe, () => editor.getState().ready);
+  const editing = useSyncExternalStore(editor.subscribe, () => editor.getState().active);
+  const renovated = viewerMode && roomSceneId === RENOVATED_ROOM_ID;
+  const [navigationMode, setNavigationMode] = useState('walk');
+  const [walkCommand, setWalkCommand] = useState({ type: 'entry', revision: 0 });
+  const walkInput = useRef(null);
+  const walking = renovated && navigationMode === 'walk' && !editing && roomEditorReady;
+  const lampStored = useSyncExternalStore(editor.subscribe, () => editor.isStored("lamp"));
+  const terrariumStored = useSyncExternalStore(editor.subscribe, () => editor.isStored("terrarium"));
   const [ready, setReady] = useState(false);
+  const handleRoomReady = useCallback(() => setReady(true), []);
   const [dragProgress, setDragProgress] = useState(0);
   const [lampOn, setLampOn] = useState(true);
   const [lampHovered, setLampHovered] = useState(false);
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [magicPhase, setMagicPhase] = useState('idle');
+  const [magicReady, setMagicReady] = useState(false);
+  const [magicError, setMagicError] = useState(false);
+  const onMagicReady = useCallback(() => setMagicReady(true), []);
+  const onMagicError = useCallback(() => setMagicError(true), []);
+  const onMagicPhase = useCallback((phase) => {
+    setMagicPhase(phase);
+    if (phase === 'closed') setFocusTarget(null);
+  }, []);
+  const focusRoomObject = useCallback((target) => {
+    if (target === 'book') { setMagicPhase('idle'); setMagicReady(false); setMagicError(false); }
+    if (target && renovated) setNavigationMode('overview');
+    setFocusTarget(target);
+  }, [renovated]);
+  useEffect(() => {
+    setNavigationMode('walk'); setFocusTarget(null);
+    setWalkCommand((old) => ({ type: 'entry', revision: old.revision + 1 }));
+  }, [roomSceneId]);
+  const [terrariumHovered, setTerrariumHovered] = useState(false);
+  const [terrariumFeedCount, setTerrariumFeedCount] = useState(0);
   const [roomLightOn, setRoomLightOn] = useState(true);
   const [roomSwitchHovered, setRoomSwitchHovered] = useState(false);
   const [lookOffset, setLookOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [lighting, setLighting] = useState(loadRoomLighting);
+  const [calendarDate, setCalendarDate] = useState(todayIso);
+  const [followingToday, setFollowingToday] = useState(true);
+  const [season, setSeason] = useState(() => seasonForDate(todayIso()));
+  const seasonalLighting = useMemo(() => seasonLighting(lighting, season), [lighting, season]);
+  useEffect(() => {
+    try { localStorage.setItem(SEASON_KEY, season); } catch { /* Session-only when storage is unavailable. */ }
+  }, [season]);
+  const pickCalendarDate = useCallback((nextDate) => {
+    setFollowingToday(false);
+    setCalendarDate(nextDate);
+    setSeason(seasonForDate(nextDate));
+  }, []);
+  const returnToToday = useCallback(() => {
+    const today = todayIso();
+    setFollowingToday(true);
+    setCalendarDate(today);
+    setSeason(seasonForDate(today));
+  }, []);
+  useEffect(() => {
+    if (!followingToday) return undefined;
+    const refresh = () => {
+      const today = todayIso();
+      setCalendarDate(today);
+      setSeason(seasonForDate(today));
+    };
+    const timer = window.setInterval(refresh, 60000);
+    return () => window.clearInterval(timer);
+  }, [followingToday]);
   const [lightingPanelOpen, setLightingPanelOpen] = useState(false);
   const [sequenceStarted, setSequenceStarted] = useState(false);
   const [sequenceProgress, setSequenceProgress] = useState(0);
@@ -939,7 +1239,7 @@ export default function RoomStoryIntro({ onFinish }) {
   const lightingControlsAvailable = import.meta.env.DEV
     || new URLSearchParams(window.location.search).get("lights") === "1";
   const [showLightHelpers, setShowLightHelpers] = useState(
-    lightingControlsAvailable,
+    lightingControlsAvailable && !renovated,
   );
 
   const playLampSwitchSound = useCallback((turningOn) => {
@@ -989,6 +1289,11 @@ export default function RoomStoryIntro({ onFinish }) {
       return !current;
     });
   }, [playLampSwitchSound, sequenceStarted]);
+
+  const feedTerrarium = useCallback(() => {
+    if (sequenceStarted) return;
+    setTerrariumFeedCount((count) => count + 1);
+  }, [sequenceStarted]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1141,7 +1446,16 @@ export default function RoomStoryIntro({ onFinish }) {
   ]);
 
   const handleKeyDown = useCallback((event) => {
-    if (viewerMode || sequenceStarted) return;
+    if (editor.getState().active) return;
+    if (viewerMode) {
+      if (event.key === "Escape" && focusTarget) {
+        event.preventDefault();
+        setFocusTarget(null);
+        setTerrariumHovered(false);
+      }
+      return;
+    }
+    if (sequenceStarted) return;
     if (event.key === "Enter" && dragProgress >= 0.82) {
       beginSequence();
       return;
@@ -1154,7 +1468,15 @@ export default function RoomStoryIntro({ onFinish }) {
       event.preventDefault();
       commitProgress(dragProgress - 0.12);
     }
-  }, [beginSequence, commitProgress, dragProgress, sequenceStarted, viewerMode]);
+  }, [
+    editor,
+    beginSequence,
+    commitProgress,
+    dragProgress,
+    focusTarget,
+    sequenceStarted,
+    viewerMode,
+  ]);
 
   const whiteFlash = sequenceStarted
     ? clamp01((sequenceProgress - 0.84) / 0.12)
@@ -1171,15 +1493,21 @@ export default function RoomStoryIntro({ onFinish }) {
     <section
       className={[
         "room-story-intro",
+        editing ? "is-editing" : "",
         ready ? "is-ready" : "is-loading",
         dragging ? "is-dragging" : "",
-        lampHovered || roomSwitchHovered ? "has-object-hover" : "",
+        lampHovered || roomSwitchHovered || terrariumHovered ? "has-object-hover" : "",
         sequenceStarted ? "is-sequence-playing" : "",
       ].filter(Boolean).join(" ")}
       style={{
         "--room-intro-white": whiteFlash,
         "--room-intro-vignette": lighting.vignette,
       }}
+      data-focus-target={focusTarget || ""}
+      data-editing={editing ? "true" : "false"}
+      data-room-scene={roomSceneId}
+      data-walking={walking ? 'true' : 'false'}
+      data-terrarium-feed-count={terrariumFeedCount}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endPointer}
@@ -1192,6 +1520,9 @@ export default function RoomStoryIntro({ onFinish }) {
     >
       <Canvas
         className="room-story-intro__canvas"
+        onPointerMissed={() => {
+          if (viewerMode && focusTarget !== 'book') setFocusTarget(null);
+        }}
         dpr={[1, 1.5]}
         gl={{
           antialias: true,
@@ -1199,26 +1530,71 @@ export default function RoomStoryIntro({ onFinish }) {
           powerPreference: "high-performance",
         }}
       >
-        <RoomIntroRendererSettings lighting={lighting} />
+        <RoomIntroRendererSettings lighting={seasonalLighting} />
+        <RoomWindClock wind={wind} settings={windControls.settings} reducedMotion={reducedMotion} />
         <Suspense fallback={null}>
           <RoomIntroScene
+            season={season} reducedMotion={reducedMotion} wind={wind}
+            magicPhase={magicPhase} onMagicReady={onMagicReady} onMagicPhase={onMagicPhase} onMagicError={onMagicError}
+            editor={editor}
+            contentLibrary={contentLibrary}
+            contentOpen={contentOpen || focusTarget === 'book'}
+            renovated={renovated}
+            walking={walking}
+            walkCommand={walkCommand}
+            walkInput={walkInput}
+            editing={editing}
+            lampStored={lampStored}
+            terrariumStored={terrariumStored}
             dragProgress={dragProgress}
+            focusTarget={focusTarget}
             lampOn={lampOn}
-            lighting={lighting}
+            lighting={seasonalLighting}
             lookOffset={lookOffset}
             onLampHover={setLampHovered}
             onLampToggle={toggleLamp}
+            onTerrariumFeed={feedTerrarium}
+            onTerrariumHover={setTerrariumHovered}
+            onFocusChange={focusRoomObject}
             onRoomLightToggle={toggleRoomLight}
             onRoomSwitchHover={setRoomSwitchHovered}
             roomLightOn={roomLightOn}
             sequenceProgress={sequenceProgress}
             sequenceStarted={sequenceStarted}
-            showLightHelpers={showLightHelpers && !sequenceStarted}
+            showLightHelpers={showLightHelpers && !sequenceStarted && !editing}
+            terrariumFeedSignal={terrariumFeedCount}
             viewerMode={viewerMode}
-            onReady={() => setReady(true)}
+            onReady={handleRoomReady}
           />
         </Suspense>
       </Canvas>
+      <TreeSettingsBridge />
+
+      {ready && viewerMode && !editing && !contentOpen && !focusTarget && !sequenceStarted &&
+        <SeasonPicker season={season} date={calendarDate} followingToday={followingToday}
+          onDateChange={pickCalendarDate} onFollowToday={returnToToday}
+          onChange={(nextSeason) => { setFollowingToday(false); setSeason(nextSeason); }} windControls={windControls} />}
+
+      {ready && viewerMode && focusTarget === 'book' && !editing && !sequenceStarted ? (
+        <MagicOpening phase={magicPhase} ready={magicReady} error={magicError} onPhase={onMagicPhase} onClose={() => setFocusTarget(null)} />
+      ) : null}
+
+      {ready && viewerMode && !sequenceStarted ? <ContentPanel library={contentLibrary} editor={editor} /> : null}
+
+      {ready && viewerMode && !sequenceStarted ? <RoomNavigation editor={editor} walking={walking} input={walkInput}
+        onWalk={() => { setFocusTarget(null); setNavigationMode('walk'); }}
+        onOverview={() => { setFocusTarget(null); setNavigationMode('overview'); }}
+        onEntry={() => setWalkCommand((old) => ({ type: 'entry', revision: old.revision + 1 }))} /> : null}
+
+      {ready && viewerMode && !sequenceStarted ? (
+        <RoomEditorPanel editor={editor} onBegin={() => {
+          setFocusTarget(null);
+          setLampHovered(false);
+          setTerrariumHovered(false);
+          setRoomSwitchHovered(false);
+          setLightingPanelOpen(false);
+        }} />
+      ) : null}
 
       <div className="room-story-intro__vignette" aria-hidden="true" />
       <div className="room-story-intro__white" aria-hidden="true" />
@@ -1227,7 +1603,7 @@ export default function RoomStoryIntro({ onFinish }) {
         <span aria-hidden="true">✦</span>
         <div>
           <p>SNOWLINE HOME</p>
-          <small>序章 · 风翻开了故事</small>
+          <small>{renovated ? '森林画室 · 房间改造版' : '序章 · 风翻开了故事'}</small>
         </div>
       </header>
 
@@ -1239,11 +1615,50 @@ export default function RoomStoryIntro({ onFinish }) {
         </div>
       ) : null}
 
-      {ready && viewerMode && !sequenceStarted ? (
-        <div className="room-story-intro__viewer-guide">
-          <p>自由查看房间</p>
-          <small>左键旋转 · 右键拖动画面 · 滚轮缩放</small>
+      {ready && viewerMode && !renovated && !sequenceStarted && !editing ? (
+        <div
+          className="room-story-intro__viewer-guide"
+          onPointerDown={stopUiInteraction}
+          onPointerMove={stopUiInteraction}
+          onPointerUp={stopUiInteraction}
+          onWheel={stopUiInteraction}
+        >
+          <p>{focusTarget === "terrarium" ? "桌上的生态缸" : "自由查看房间"}</p>
+          <small>
+            {focusTarget === "terrarium"
+              ? "拖拽环看 · 滚轮缩放 · 点击缸体投喂 · Esc 返回"
+              : "左键旋转 · 右键拖动画面 · 滚轮缩放"}
+          </small>
+          {!focusTarget ? (
+            <button type="button" onClick={() => focusRoomObject("terrarium")}>
+              <i aria-hidden="true" /> 观察桌上生态缸
+            </button>
+          ) : null}
         </div>
+      ) : null}
+
+      {ready && viewerMode && focusTarget === "terrarium" && !sequenceStarted && !editing ? (
+        <aside
+          className="room-story-intro__terrarium-focus"
+          onPointerDown={stopUiInteraction}
+          onPointerMove={stopUiInteraction}
+          onPointerUp={stopUiInteraction}
+          onWheel={stopUiInteraction}
+        >
+          <span>DESK TERRARIUM</span>
+          <b>生态缸观察模式</b>
+          <small>小鱼会追随投下的饲料聚拢，水面也会荡开涟漪。</small>
+          <em>{terrariumFeedCount > 0 ? `已投喂 ${terrariumFeedCount} 次` : "点击缸体试着投喂"}</em>
+          <button
+            type="button"
+            onClick={() => {
+              setFocusTarget(null);
+              setTerrariumHovered(false);
+            }}
+          >
+            返回房间 <i aria-hidden="true">↗</i>
+          </button>
+        </aside>
       ) : null}
 
       {ready && !viewerMode && !sequenceStarted && !reducedMotion ? (
@@ -1282,7 +1697,7 @@ export default function RoomStoryIntro({ onFinish }) {
         </p>
       ) : null}
 
-      {ready && showLightHelpers && !sequenceStarted ? (
+      {ready && showLightHelpers && !sequenceStarted && !editing ? (
         <div className="room-story-intro__light-helper-legend">
           <b>LIGHT HELPERS</b>
           <span><i className="is-key" />暖色主光方向</span>
@@ -1291,26 +1706,32 @@ export default function RoomStoryIntro({ onFinish }) {
         </div>
       ) : null}
 
-      {ready && (lampHovered || roomSwitchHovered) && !sequenceStarted ? (
+      {ready && (lampHovered || roomSwitchHovered || terrariumHovered) && !sequenceStarted && !editing ? (
         <div className="room-story-intro__object-hint" aria-hidden="true">
-          <span>{roomSwitchHovered ? "墙上开关" : "台灯"}</span>
+          <span>
+            {terrariumHovered
+              ? "桌上生态缸"
+              : roomSwitchHovered ? "墙上开关" : "台灯"}
+          </span>
           <b>
-            {roomSwitchHovered
+            {terrariumHovered
+              ? focusTarget === "terrarium" ? "点击投喂小鱼" : "点击聚焦观察"
+              : roomSwitchHovered
               ? roomLightOn ? "点击关闭顶灯" : "点击打开顶灯"
               : lampOn ? "点击关灯" : "点击开灯"}
           </b>
         </div>
       ) : null}
 
-      {ready && !sequenceStarted ? (
+      {ready && !sequenceStarted && !editing ? (
         <>
-          <button
+          {!lampStored && <button
             className="room-story-intro__lamp-a11y"
             type="button"
             onClick={toggleLamp}
           >
             台灯：{lampOn ? "已开启，点击关闭" : "已关闭，点击开启"}
-          </button>
+          </button>}
           <button
             className="room-story-intro__lamp-a11y room-story-intro__ceiling-a11y"
             type="button"
@@ -1318,6 +1739,18 @@ export default function RoomStoryIntro({ onFinish }) {
           >
             房间顶灯：{roomLightOn ? "已开启，点击关闭" : "已关闭，点击开启"}
           </button>
+          {viewerMode && !terrariumStored ? (
+            <button
+              className="room-story-intro__lamp-a11y room-story-intro__terrarium-a11y"
+              type="button"
+              onClick={() => {
+                if (focusTarget === "terrarium") feedTerrarium();
+                else focusRoomObject("terrarium");
+              }}
+            >
+              生态缸：{focusTarget === "terrarium" ? "点击投喂小鱼" : "点击聚焦观察"}
+            </button>
+          ) : null}
         </>
       ) : null}
 
@@ -1342,7 +1775,7 @@ export default function RoomStoryIntro({ onFinish }) {
         </button>
       ) : null}
 
-      {lightingControlsAvailable && ready && !sequenceStarted ? (
+      {lightingControlsAvailable && ready && !sequenceStarted && !editing ? (
         <>
           <button
             className="room-story-intro__lighting-toggle"

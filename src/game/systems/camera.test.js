@@ -11,7 +11,7 @@ import {
 
 const world = {
   meadowCenter: new THREE.Vector3(5, 2, -1),
-  sheepPosition: new THREE.Vector3(5.4, 2.2, -1),
+  grazingAnimalPosition: new THREE.Vector3(5.4, 2.2, -1),
   campPosition: new THREE.Vector3(4.7, -1, 3.4),
   sleepPosition: new THREE.Vector3(2.3, -1, 4.4),
 };

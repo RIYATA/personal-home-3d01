@@ -4,9 +4,10 @@ export const ARCHIVE_NAV = [
   { id: "story", index: "02", label: "故事主线" },
   { id: "forest", index: "03", label: "森林关卡" },
   { id: "visual", index: "04", label: "视觉与路线" },
-  { id: "craft", index: "05", label: "角色与制作" },
-  { id: "about", index: "06", label: "关于我" },
-  { id: "contact", index: "07", label: "合作方向" },
+  { id: "meadow", index: "05", label: "牧场草地" },
+  { id: "craft", index: "06", label: "角色与制作" },
+  { id: "about", index: "07", label: "关于我" },
+  { id: "contact", index: "08", label: "合作方向" },
 ];
 
 export const ARCHIVE_IMAGES = {
@@ -46,6 +47,10 @@ export const ARCHIVE_IMAGES = {
     src: "/concepts/firefly-puppy-creature-sheet.png",
     alt: "森林小狗的形态和光效概念设定",
   },
+  grassField: {
+    src: "/portfolio/instanced-grass-field-test.jpg",
+    alt: "Three.js 一万个实例组成的大面积牧场草地测试",
+  },
 };
 
 export const PERSONAL_TIMELINE = [
@@ -76,7 +81,7 @@ export const PROJECTS = [
     number: "A",
     title: "Snowline Home",
     subtitle: "三渲二互动个人主页",
-    text: "将个人经历藏进一段可探索旅程：书本是入口，森林承载自我介绍，雪山展示项目，缆车解释经历，牧场呈现技能。",
+    text: "将个人经历藏进一段可探索旅程：书本是入口，森林承载自我介绍，雪山展示项目，缆车解释经历，牧场让一只奶牛猫吃下由技能长成的青草。",
     tools: "React · Three.js · R3F · Blender",
   },
   {
@@ -94,4 +99,3 @@ export const PROJECTS = [
     tools: "Blender · Rigging · GLB",
   },
 ];
-

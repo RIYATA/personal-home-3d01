@@ -1,0 +1,17 @@
+.room-scene-picker { position:absolute; z-index:23; right:24px; top:77px; display:grid; gap:4px; padding:10px 13px; border:1px solid #d5bd9044; border-radius:12px; background:#302a25de; color:#efe1c5; backdrop-filter:blur(12px); }
+.room-scene-picker label { display:flex; align-items:center; gap:10px; font:12px/1.4 system-ui,sans-serif; }
+.room-scene-picker select { color:#f9edcf; border:0; border-radius:5px; background:#4b4137; padding:6px; font:inherit; max-width:180px; }
+.room-scene-picker span { font:10px/1.4 system-ui,sans-serif; color:#b8aa92; }
+.room-walk-nav { position:absolute; bottom:max(18px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); z-index:6; width:max-content; max-width:calc(100% - 24px); padding:12px 18px; border:1px solid #d5bd903d; border-radius:18px; background:#211e1ade; color:#f4e6c8; text-align:center; backdrop-filter:blur(12px); }
+.room-walk-nav__modes { display:flex; gap:7px; justify-content:center; }
+.room-walk-nav button { border:1px solid #bdaa8150; border-radius:8px; background:#67553c38; color:#f0e1c3; padding:8px 12px; font:12px/1.3 system-ui,sans-serif; cursor:pointer; touch-action:none; }
+.room-walk-nav button[aria-pressed=true] { background:#d5bc82; color:#32291c; border-color:#d5bc82; }
+.room-walk-nav button:hover { border-color:#efd397; }
+.room-walk-nav button:focus-visible,.room-scene-picker select:focus-visible { outline:2px solid #efd397; outline-offset:3px; }
+.room-walk-nav p { font:12px/1.6 system-ui,sans-serif; margin:10px 0 0; }
+.room-walk-nav small { display:block; font:10px/1.6 system-ui,sans-serif; color:#baae96; }
+.room-walk-nav__pad { display:flex; justify-content:center; gap:8px; margin-top:9px; }
+.room-walk-nav__pad button { min-width:44px; min-height:42px; font-size:18px; user-select:none; }
+.room-story-intro[data-walking=true] canvas { cursor:grab; touch-action:none; outline:none; }
+.room-story-intro[data-walking=true] canvas:active { cursor:grabbing; }
+@media(max-width:600px) { .room-scene-picker { top:68px; right:12px; padding:8px; } .room-scene-picker span { display:none; } .room-walk-nav { padding:10px 12px; } .room-walk-nav p { font-size:10px; } .room-walk-nav small { font-size:9px; } }

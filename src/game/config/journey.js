@@ -42,7 +42,7 @@ export const MAP_TRANSITIONS = {
     endFrame: 286,
     nextMode: "campfire",
     eyebrow: "第五站 · 星夜营地",
-    title: "羊群吃饱后，最后一小片云散开，篝火正在等你。",
+    title: "奶牛猫吃饱青草后，最后一小片云散开，篝火正在等你。",
     buttonLabel: "走向篝火",
     hotspotLabel: "点击营地进入",
     glowPosition: [6.45, -1.85, 1.85],
@@ -151,12 +151,12 @@ export const MODES = {
   grown: {
     eyebrow: "雨后",
     title: "成果需要被真正使用",
-    detail: "按 Enter，把长出的青草递给羊群。完成并不等于产生价值，使用才是。",
+    detail: "按 Enter，让奶牛猫低头吃你种出的青草。完成并不等于产生价值，使用才是。",
   },
   fed: {
     eyebrow: "山上牧场",
     title: "知识终于成为了价值",
-    detail: "羊群吃到了草。你不再只是学习工具，也开始用它们让事情发生变化。",
+    detail: "奶牛猫吃到了草。你不再只是学习工具，也开始用它们让事情发生变化。",
   },
   campfire: {
     eyebrow: "夜晚营地",

@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/prepare-sites-build.mjs",
-    "preview": "vite preview --host 127.0.0.1",
-    "test:game": "node --test src/game/state/forestMachine.test.js src/game/systems/camera.test.js src/game/systems/bookTurn.test.js src/game/systems/voiceMagic.test.js src/game/systems/forestSong.test.js"
+    "preview": "vite preview --host 127.0.0.1 --outDir dist/client",
+    "test:grass": "node --test src/grassPaintMask.test.js src/grassMaze.test.js src/grassControlSettings.test.js",
+    "test:game": "node --test src/app/appRoute.test.js src/app/experienceMachine.test.js src/game/state/forestMachine.test.js src/game/systems/camera.test.js src/game/systems/bookTurn.test.js src/game/systems/voiceMagic.test.js src/game/systems/forestSong.test.js src/intro/content/bookMotion.test.js"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.0.1",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.0",
     "react": "^19.2.3",
